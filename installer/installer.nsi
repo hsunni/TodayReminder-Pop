@@ -15,6 +15,7 @@ ${Using:StrFunc} UnStrStr
 !define APP "今日提醒"
 !define ID "TodayReminder"
 !define RUN "Software\Microsoft\Windows\CurrentVersion\Run"
+!define TBHOST "Software\Mozilla\NativeMessagingHosts\today_reminder"
 !define UNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\${ID}"
 
 Name "${APP}"
@@ -31,7 +32,7 @@ VIAddVersionKey /LANG=1028 LegalCopyright "Copyright (c) 2026 hsunni, MIT Licens
 !define MUI_ICON "..\src\app.ico"
 !define MUI_UNICON "..\src\app.ico"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "side.bmp"
-!define MUI_WELCOMEPAGE_TEXT "開機時問你今天要完成哪些事，並按時提醒你。$\r$\n$\r$\n只會安裝給目前的使用者，不需要系統管理員權限。第一次執行後，開機會自動啟動，可以在設定裡關掉。$\r$\n$\r$\n如果已經在用舊版或免安裝版，會先關閉它，再換成這一版。任務、設定和 Google 日曆連結都會保留。"
+!define MUI_WELCOMEPAGE_TEXT "開機時問你今天要完成哪些事，並按時提醒你。$\r$\n$\r$\n只會安裝給目前的使用者，不需要系統管理員權限。第一次執行後，開機會自動啟動，可以在設定裡關掉。$\r$\n$\r$\n如果已經在用舊版或免安裝版，會先關閉它，再換成這一版。任務、設定、Google 日曆和 Thunderbird 連結都會保留。"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${ID}.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "現在就啟動${APP}"
 !insertmacro MUI_PAGE_WELCOME
@@ -44,9 +45,10 @@ VIAddVersionKey /LANG=1028 LegalCopyright "Copyright (c) 2026 hsunni, MIT Licens
 ; 關掉執行中的程式（任何位置的都算，免安裝版也一樣），等檔案放開。
 ; 程式每次變更都立刻完整存檔，直接結束不會遺失任務。
 !macro CloseApp
-  nsExec::Exec 'taskkill /F /IM ${ID}.exe'
-  Pop $0
+  ; Thunderbird 可能剛好又叫起它，所以每次重試都再關一次。
   ${For} $1 1 20
+    nsExec::Exec 'taskkill /F /IM ${ID}.exe'
+    Pop $0
     ClearErrors
     ${IfNot} ${FileExists} "$INSTDIR\${ID}.exe"
       ${Break}
@@ -95,6 +97,12 @@ Section
   ${OrIf} $1 = 1
     WriteRegStr HKCU "${RUN}" "${ID}" '"$INSTDIR\${ID}.exe" --autostart'
   ${EndIf}
+  ; Thunderbird 連結：上次移除時有連結、資料也保留著，就接回來。平常由程式自己登記。
+  ReadRegDWORD $1 HKCU "Software\${ID}" RestoreThunderbird
+  ${If} $1 = 1
+  ${AndIf} ${FileExists} "$APPDATA\${ID}\thunderbird-host.json"
+    WriteRegStr HKCU "${TBHOST}" "" "$APPDATA\${ID}\thunderbird-host.json"
+  ${EndIf}
   DeleteRegKey HKCU "Software\${ID}"
 
   WriteRegStr HKCU "${UNINST}" DisplayName "${APP}"
@@ -128,7 +136,13 @@ Section Uninstall
     WriteRegDWORD HKCU "Software\${ID}" RestoreAutostart 1
   ${EndIf}
 
-  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "要一併刪除這台電腦上的任務、設定和 Google 日曆連結嗎？$\r$\n$\r$\n選「否」會保留，重新安裝後可以接著用。已經同步到 Google 日曆的內容不會被刪除。" /SD IDNO IDNO keep
+  ReadRegStr $0 HKCU "${TBHOST}" ""
+  ${If} $0 != ""
+    DeleteRegKey HKCU "${TBHOST}"
+    WriteRegDWORD HKCU "Software\${ID}" RestoreThunderbird 1
+  ${EndIf}
+
+  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "要一併刪除這台電腦上的任務、設定、Google 日曆和 Thunderbird 連結嗎？$\r$\n$\r$\n選「否」會保留，重新安裝後可以接著用。已經同步到 Google 日曆的內容不會被刪除；Thunderbird 裡的附加元件要在 Thunderbird 移除。" /SD IDNO IDNO keep
     RMDir /r "$APPDATA\${ID}"
     DeleteRegKey HKCU "Software\${ID}"
   keep:

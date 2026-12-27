@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "今日提醒",
+  "version": "1.0",
+  "description": "把信件變成「今日提醒」的任務，也能看今天的任務。只會把信件主旨交給這台電腦上的「今日提醒」。",
+  "browser_specific_settings": { "gecko": { "id": "todayreminder@todayreminder.app", "strict_min_version": "128.0" } },
+  "icons": { "64": "icon.png" },
+  "permissions": ["messagesRead", "nativeMessaging", "menus"],
+  "background": { "scripts": ["background.js"] },
+  "action": { "default_title": "今天 todo", "default_label": "今天 todo", "default_icon": "icon.png", "default_popup": "popup.html" },
+  "message_display_action": { "default_title": "加入今天 todo", "default_label": "加入今天 todo", "default_icon": "icon.png" }
+}

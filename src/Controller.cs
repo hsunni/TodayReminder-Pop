@@ -15,6 +15,8 @@ namespace TodayReminder
         public readonly Store Store;
         public readonly Engine Engine;
         public readonly GoogleSync Google;
+        public readonly Thunderbird Thunderbird;
+        public ThunderbirdWindow ThunderbirdUi { get; private set; }
         public GoogleWindow GoogleUi { get; private set; }
         DateTime lastSync = DateTime.MinValue;
         bool toldLogin;
@@ -44,6 +46,7 @@ namespace TodayReminder
             Store.Load();
             Engine = new Engine(Store, clock);
             Google = new GoogleSync(this, dataDir);
+            Thunderbird = new Thunderbird(this, dataDir);
         }
 
         public void Start(bool startTimer = true)
@@ -108,6 +111,7 @@ namespace TodayReminder
                 if (Ask != null) Restore();
                 else if (Engine.ShouldAsk()) ShowAsk();
             }
+            Thunderbird.Collect(); ThunderbirdUi?.Poll();
             UpdateReminder();
             if (now - lastRefresh > TimeSpan.FromSeconds(20)) { lastRefresh = now; Widget.Refresh(); }
         }
@@ -185,6 +189,7 @@ namespace TodayReminder
             if (Engine.PausedUntil > Now) m.Items.Add(TaskRows.Item("恢復提醒", Resume, icon: "恢復"));
             else m.Items.Add(TaskRows.Item("暫停提醒 1 小時", Pause, icon: "暫停"));
             m.Items.Add(TaskRows.Item(Google.Connected ? "Google 日曆" : Google.NeedsLogin ? "重新連結 Google 日曆" : "連結 Google 日曆", ShowGoogle, icon: "日曆"));
+            m.Items.Add(TaskRows.Item(Thunderbird.Connected ? "Thunderbird" : "連結 Thunderbird", ShowThunderbird, icon: "信件"));
             m.Items.Add(TaskRows.Item("設定", ShowSettings, icon: "設定"));
             m.Items.Add(new Separator());
             m.Items.Add(TaskRows.Item("結束程式", Exit, icon: "結束"));
@@ -212,6 +217,20 @@ namespace TodayReminder
             GoogleUi = new GoogleWindow(this);
             GoogleUi.Closed += (s, e) => GoogleUi = null;
             GoogleUi.Show();
+        }
+
+        public void ShowThunderbird()
+        {
+            if (ThunderbirdUi != null) { ThunderbirdUi.Activate(); return; }
+            ThunderbirdUi = new ThunderbirdWindow(this);
+            ThunderbirdUi.Closed += (s, e) => ThunderbirdUi = null;
+            ThunderbirdUi.Show();
+        }
+
+        public void OpenMail(TaskItem t)
+        {
+            try { Thunderbird.OpenMail(t); }
+            catch (System.ComponentModel.Win32Exception e) { Log(e); Notify("找不到 Thunderbird，沒辦法打開這封信。"); }
         }
 
         void BuildTray()

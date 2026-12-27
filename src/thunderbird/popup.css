@@ -1,0 +1,15 @@
+:root { --accent: #23519B; --tint: #E6EDF7; --tint-text: #1D4482; }
+.sat { --accent: #1B7348; --tint: #E3F1E9; --tint-text: #155C39; }
+.sun { --accent: #BE2F38; --tint: #FBE9EA; --tint-text: #97232B; }
+body { margin: 0; width: 300px; background: #FCFDFE; color: #1B2738; font: 14px "Microsoft JhengHei UI", "Segoe UI", sans-serif; }
+header { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: var(--accent); color: #fff; }
+header strong { font-size: 16px; }
+ul { list-style: none; margin: 0; padding: 8px 14px 0; max-height: 380px; overflow-y: auto; }
+li { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
+.box { flex: none; box-sizing: border-box; width: 16px; height: 16px; border: 1.8px solid #7C889C; border-radius: 4px; }
+.doing .box { border-color: var(--accent); background: linear-gradient(90deg, var(--accent) 50%, transparent 50%); }
+.done .box { border-color: var(--accent); background: var(--accent); }
+.title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.done .title { color: #5C687C; text-decoration: line-through; }
+.time { flex: none; padding: 1px 7px; border-radius: 5px; background: var(--tint); color: var(--tint-text); font-size: 13px; font-weight: 600; }
+#note { margin: 0; padding: 8px 14px 14px; color: #5C687C; }

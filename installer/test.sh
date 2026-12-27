@@ -6,6 +6,8 @@ P=${WINEPREFIX:-/tmp/wp}; U=$(ls -d "$P"/drive_c/users/* | grep -v Public | head
 I="$U/AppData/Local/Programs/TodayReminder"; D="$U/AppData/Roaming/TodayReminder"
 RUN='HKCU\Software\Microsoft\Windows\CurrentVersion\Run'; NET='HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full'
 UN='HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\TodayReminder'
+TB='HKCU\Software\Mozilla\NativeMessagingHosts\today_reminder'
+tb() { run reg query "$TB" | grep -q thunderbird-host.json; }
 fail=0
 ok() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
 run() { timeout 60 $W "$@" 2>/dev/null; }
@@ -29,11 +31,16 @@ ok "解除安裝清單有登記版本" 'run reg query "$UN" /v DisplayVersion | 
 ok "還沒執行前不設開機啟動" '[ -z "$(auto)" ]'
 start "$I/TodayReminder.exe"
 ok "第一次執行後開機啟動指向安裝位置" 'auto | grep -q "Programs.TodayReminder.TodayReminder.exe"'
+run reg add "$TB" /ve /d 'C:\users\root\AppData\Roaming\TodayReminder\thunderbird-host.json' /f >/dev/null; echo '{}' > "$D/thunderbird-host.json"
 uninstall
+ok "移除時清掉 Thunderbird 的登記" '! tb'
 ok "移除時關掉程式並刪除檔案" '! alive && [ ! -e "$I" ] && [ -z "$(auto)" ] && ! run reg query "$UN" >/dev/null'
 ok "預設保留任務資料" '[ -s "$D/data.json" ]'
 install
 ok "移除後重裝會恢復開機啟動" 'auto | grep -q "Programs.TodayReminder"'
+ok "移除後重裝會接回 Thunderbird" tb
+run reg delete "$TB" /f >/dev/null; install
+ok "沒連結 Thunderbird 的不會被登記" '! tb'
 uninstall; rm -rf "$D"; run reg delete 'HKCU\Software\TodayReminder' /f >/dev/null
 
 mkdir -p "$P/drive_c/port"; cp "$exe" "$P/drive_c/port/"; start "$P/drive_c/port/TodayReminder.exe"

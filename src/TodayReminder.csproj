@@ -7,7 +7,7 @@
     <RootNamespace>TodayReminder</RootNamespace>
     <Product>今日提醒</Product>
     <AssemblyTitle>今日提醒</AssemblyTitle>
-    <Version>1.4.0</Version>
+    <Version>1.5.0</Version>
     <DebugType>none</DebugType>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -27,4 +27,10 @@
     <Reference Include="System.Runtime.Serialization" />
     <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
   </ItemGroup>
+  <!-- Thunderbird 附加元件就是一個 zip，編譯時打包進 exe。 -->
+  <Target Name="PackThunderbird" BeforeTargets="AssignTargetPaths">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <ZipDirectory SourceDirectory="$(MSBuildThisFileDirectory)thunderbird" DestinationFile="$(IntermediateOutputPath)thunderbird.xpi" Overwrite="true" />
+    <ItemGroup><EmbeddedResource Include="$(IntermediateOutputPath)thunderbird.xpi" LogicalName="thunderbird.xpi" /></ItemGroup>
+  </Target>
 </Project>

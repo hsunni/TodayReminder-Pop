@@ -48,6 +48,9 @@ static partial class UiTests
         g.OpenBrowser = url => Task.Run(() => web.GetAsync(url)); Clock(); Click(c.GoogleUi, "登入 Google"); Await(() => g.LastSync != null && !g.Busy, "登入並同步"); Ok(g.Connected && g.Error == null, "登入成功 " + g.Error); Shot(c.GoogleUi, "32-google-on"); Click(c.GoogleUi, "關閉"); Ok(c.GoogleUi == null, "已連結時可以按 ✕ 關閉"); c.ShowGoogle(); Pump(); Ok(c.GoogleUi != null, "可以再打開"); Click(c.GoogleUi, "關閉");
         Ok(!File.ReadAllText(Path.Combine(dir, "google.dat")).Contains("cid"), "憑證有加密");
 
+        // Thunderbird 說明會跟著 Google 連結狀態變
+        c.Thunderbird.RegistryKey += "_test"; c.Thunderbird.Disconnect(); c.ShowThunderbird(); Pump(); Ok(Has(c.ThunderbirdUi, "主旨也會上傳到你的「今日提醒」日曆"), "已連結 Google 時說明主旨會上傳"); c.Thunderbird.Run = (f, x) => { }; Click(c.ThunderbirdUi, "開始連結"); Native(dir, O("type", "list")); Go(0.1); Click(c.ThunderbirdUi, "放進行事曆"); Ok(Has(c.ThunderbirdUi, "尋找行事曆"), "行事曆步驟"); Shot(c.ThunderbirdUi, "43-tb-calendar"); Click(c.ThunderbirdUi, "返回"); Shot(c.ThunderbirdUi, "42-tb-on"); c.ThunderbirdUi.Close(); Pump();
+
         // 上傳
         Ok(Remote().Count == 3, "三件都上傳"); Ok(((string)Sub(R("交報告"), "start", "dateTime")).StartsWith("2026-12-27T15:00:00"), "時間正確"); Ok((string)Sub(R("寫作業"), "start", "date") == "2026-12-27" && (string)Sub(R("寫作業"), "end", "date") == "2026-12-28", "沒時間的變全天");
         Ok(((object[])Sub(R("交報告"), "reminders", "overrides")).Length == 1 && ((object[])Sub(R("寫作業"), "reminders", "overrides")).Length == 0, "有時間的手機會準時提醒");
@@ -69,6 +72,9 @@ static partial class UiTests
         now = now.AddMinutes(1); c.Engine.SetDone(T("電腦改的"), true); Sync(); Ok(R("✓ 電腦改的") != null, "進行中變完成"); now = now.AddMinutes(1); c.Engine.SetDone(T("電腦改的"), false); Sync(); Ok(R("進行中：電腦改的") != null, "取消完成回到進行中");
         now = now.AddMinutes(1); Clock(); Http("/_phone", O("id", pid, "summary", "電腦改的")); Sync(); Ok(!T("電腦改的").Started, "手機刪掉「進行中：」就取消"); now = now.AddMinutes(1); Clock(); Http("/_phone", O("id", pid, "summary", "進行中: 電腦改的")); Sync(); Ok(T("電腦改的").Started, "手機加上就是進行中（半形冒號也行）");
         now = now.AddMinutes(1); c.Engine.SetStarted(T("電腦改的"), false); Sync(); Ok(R("電腦改的") != null, "電腦取消，日曆跟著改");
+
+        // 信件任務：日曆上只有主旨
+        now = now.AddMinutes(1); c.Do(() => c.Engine.AddMail("✓ 您的訂單已出貨", "secret-id@shop")); Sync(); Sync(); var mail = R("您的訂單已出貨"); Ok(mail != null && !T("您的訂單已出貨").Done, "信件任務同步後不會誤判成完成"); Ok(!new JavaScriptSerializer().Serialize(mail).Contains("secret-id"), "信件編號不上傳");
 
         // 兩邊都改：後改的贏
         now = now.AddMinutes(5); Clock(); Http("/_phone", O("id", T("電腦改的").Id, "summary", "手機先改")); now = now.AddMinutes(1); c.Engine.Rename(T("電腦改的"), "電腦後改"); Sync(); Ok(T("電腦後改") != null && R("電腦後改") != null, "電腦後改，電腦贏");

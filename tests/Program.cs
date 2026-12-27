@@ -96,6 +96,14 @@ v1.Save(); var v2 = new Store(file); v2.Load(); Eq(v2.Data.Tasks.Count, 4, "upgr
 var tm = e1.Add("9點 開會", on: new DateTime(2026,12,28)); Eq(tm.Due, new DateTime(2026,12,28,9,0,0), "add on viewed day"); var tm2 = e1.Add("寫作業", on: new DateTime(2026,12,30)); Eq(tm2.Day, "2026-12-30", "untimed on viewed day"); Eq(e1.Add("明天 10:00 x", on: new DateTime(2026,12,30)).Day, "2026-12-28", "explicit word wins");
 Eq(e1.SetTime(tm, "14:00"), true, "retime future"); Eq(tm.Due, new DateTime(2026,12,28,14,0,0), "stays on its day");
 Directory.Delete(dir, true);
+// 信件變任務
+clock = new DateTime(2026,12,28,9,0,0); var ms = new Store(Path.Combine(dir, "m.json")); var me = new Engine(ms, () => clock);
+Eq(new Settings().MailStar, true, "star on by default"); Eq(v1.Data.Settings.MailStar, true, "star on for old files");
+var a1 = me.AddMail("明天 15:00 會議通知", "a@x"); Eq(a1.Title, "明天 15:00 會議通知", "subject kept as is"); Eq(a1.Due, null, "subject time not parsed"); Eq(a1.Day, "2026-12-28", "mail goes to today"); Eq(a1.NextRemind, clock.AddMinutes(60), "mail reminds");
+Eq(me.AddMail("again", "a@x"), null, "same mail once"); me.SetDone(a1, true); Eq(me.AddMail("again", "a@x") != null, true, "after done, again ok");
+Eq(me.AddMail("✓ → 已出貨 🚚\r\n\t 下一行", "b@x").Title, "已出貨 🚚 下一行", "marks and newlines cleaned"); Eq(me.AddMail("", "c@x").Title, "（沒有主旨的信）", "no subject"); Eq(me.AddMail(null, null).MailId, null, "no id"); Eq(me.AddMail(null, "") != null, true, "no id never a duplicate");
+Eq(me.AddMail(new string('字', 199) + "🚚🚚", "d@x").Title.Length, 199, "long subject cut between characters");
+clock = clock.AddDays(1); var b1 = ms.Data.Tasks.First(t => t.MailId == "b@x"); var b3 = me.CarryOver(b1); Eq(b3.MailId, "b@x", "carry keeps mail"); Eq(me.AddMail("x", "b@x"), null, "carried mail not added twice"); me.SetDone(b3, true); Eq(me.AddMail("x", "b@x") != null, true, "carried then done, again ok");
 // 進行中
 clock = new DateTime(2026,12,28,9,0,0); var sf = Path.Combine(dir, "s.json"); var s4 = new Store(sf); var e4 = new Engine(s4, () => clock); e4.MarkPlanned();
 Eq(v1.Data.Settings.StartedFactor, 2, "old file: factor default"); Eq(v1.Data.Tasks.Any(t => t.Started), false, "old file: nothing started");

@@ -137,6 +137,7 @@ namespace TodayReminder
                 c.Do(() => ok = e.SetTime(t, s));
                 return ok ? null : "看不懂這個時間，或是時間已經過了。";
             })));
+            if (t.MailId != null) m.Items.Add(Item("在 Thunderbird 打開這封信", () => c.OpenMail(t)));
             m.Items.Add(Item("修改名稱…", () => InputWindow.Ask(c, "修改任務名稱", "任務名稱", t.Title, s =>
             {
                 if (string.IsNullOrWhiteSpace(s)) return "名稱不能是空白。";

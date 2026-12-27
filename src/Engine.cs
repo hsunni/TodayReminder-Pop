@@ -70,6 +70,20 @@ namespace TodayReminder
         /// <summary>任務自己設定的間隔，不管是不是進行中。</summary>
         public int BaseInterval(TaskItem t) => t.IntervalMinutes ?? Settings.UntimedMinutes;
 
+        /// <summary>把一封信變成今天的任務。主旨照原樣當名稱，不解讀裡面的時間；同一封信還沒處理完就不重複加。</summary>
+        public TaskItem AddMail(string subject, string mailId)
+        {
+            if (!string.IsNullOrEmpty(mailId) && Live.Any(x => x.MailId == mailId && !x.Done && !x.Dropped && x.CarriedTo == null)) return null;
+            // 開頭的 ✓ → ✗ 在日曆上有特別的意思，廣告信常用，拿掉才不會一同步就變成已完成。
+            var title = System.Text.RegularExpressions.Regex.Replace(subject ?? "", @"[\s\p{Cc}]+", " ").Trim().TrimStart('✓', '→', '✗', ' ');
+            if (title.Length > 200) title = title.Substring(0, char.IsHighSurrogate(title[199]) ? 199 : 200);
+            var t = new TaskItem { Title = title.Length == 0 ? "（沒有主旨的信）" : title, Day = Today, CreatedAt = Now, MailId = string.IsNullOrEmpty(mailId) ? null : mailId };
+            t.NextRemind = FirstUntimed(t);
+            store.Data.Tasks.Add(t);
+            Touch(t);
+            return t;
+        }
+
         /// <summary>實際的提醒間隔；進行中的任務提醒得少一點。</summary>
         public int IntervalOf(TaskItem t) => BaseInterval(t) * Factor(t);
 
@@ -158,7 +172,7 @@ namespace TodayReminder
         /// </summary>
         public TaskItem CarryOver(TaskItem t)
         {
-            var copy = new TaskItem { Title = t.Title, Day = Today, IntervalMinutes = t.IntervalMinutes, Started = t.Started, CreatedAt = Now };
+            var copy = new TaskItem { Title = t.Title, Day = Today, IntervalMinutes = t.IntervalMinutes, Started = t.Started, MailId = t.MailId, CreatedAt = Now };
             copy.NextRemind = FirstUntimed(copy);
             t.CarriedTo = Today; t.Dropped = false; t.UpdatedAt = Now;
             store.Data.Tasks.Add(copy);

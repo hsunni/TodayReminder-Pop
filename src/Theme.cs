@@ -220,6 +220,7 @@ namespace TodayReminder
                 case "恢復": return "M 3,1 L 11,6.5 L 3,12 Z";
                 case "設定": return "M 0,3 L 13,3 M 0,10 L 13,10 M 4,0.5 L 4,5.5 M 9,7.5 L 9,12.5";
                 case "日曆": return "M 1,2.5 L 12,2.5 L 12,12 L 1,12 Z M 1,5.5 L 12,5.5 M 4,0.5 L 4,3.5 M 9,0.5 L 9,3.5";
+                case "信件": return "M 0.5,2 L 12.5,2 L 12.5,11.5 L 0.5,11.5 Z M 0.5,2.5 L 6.5,7.5 L 12.5,2.5";
                 case "結束": return "M 6.5,0.5 L 6.5,6 M 3.2,2.6 A 5.2,5.2 0 1 0 9.8,2.6";
                 case "略過": return "M 1,1.5 L 7,6.5 L 1,11.5 Z M 11,1.5 L 11,11.5";
                 default: return null;

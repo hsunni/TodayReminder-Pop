@@ -188,13 +188,15 @@ static partial class UiTests
         Click(c.Ask, "移到今天「洗床單」"); Ok(On("洗床單", 27) != null && Has(c.Ask, "延續到 12/27"), "從昨天移到今天"); Click(c.Ask, "前一天"); Ok(Has(c.Ask, "12/26"), "到最早一天就停"); Click(c.Ask, "回今天"); Ok(Has(c.Ask, "12/27") && Has(c.Ask, "洗床單"), "回今天");
         Click(c.Ask, "後一天"); Ok(Find(c.Ask, "‹ 明天 todo") != null, "右箭頭看明天"); Type(c.Ask.Entry, "9點 看牙醫"); Ok(On("看牙醫", 28)?.Due == new DateTime(2026, 12, 28, 9, 0, 0) && Has(c.Ask, "看牙醫"), "加到明天"); Shot(c.Ask, "18-tomorrow"); Click(c.Ask, "‹ 明天 todo"); Ok(!c.Ask.ListOpen && Has(c.Ask, "12/27"), "點標題回到今天"); Click(c.Ask, "關閉"); Ok(c.Ask == null, "關閉");
         // 選單外觀
-        c.ShowAsk(); Pump(); var mm = c.BuildMenu(c.Ask); TaskRows.Open(mm, Find(c.Ask, "選單")); Pump(); Ok(mm.Items.OfType<MenuItem>().Any(i => (string)i.Header == "目前版本：v1.4.0"), "選單顯示版本"); Ok(mm.IsOpen && mm.ActualWidth > 100, "選單打開"); ShotMenu(mm, "19-menu"); mm.IsOpen = false;
+        c.ShowAsk(); Pump(); var mm = c.BuildMenu(c.Ask); TaskRows.Open(mm, Find(c.Ask, "選單")); Pump(); Ok(mm.Items.OfType<MenuItem>().Any(i => (string)i.Header == "目前版本：v1.5.0"), "選單顯示版本"); Ok(mm.IsOpen && mm.ActualWidth > 100, "選單打開"); ShotMenu(mm, "19-menu"); mm.IsOpen = false;
         mm = TaskRows.Menu(c, On("洗床單", 27)); TaskRows.Open(mm, Find(c.Ask, "選單")); Pump(); ShotMenu(mm, "20-taskmenu"); mm.IsOpen = false; mm = c.Ask.Entry.WhenMenu(); c.Ask.Entry.PickInterval(30); mm = c.Ask.Entry.WhenMenu(); TaskRows.Open(mm, c.Ask.Entry.When); Pump(); ShotMenu(mm, "21-when"); mm.IsOpen = false; Pick(c.Ask.Entry.WhenMenu(), "清除選擇"); Click(c.Ask, "關閉");
 
         c.Do(() => c.Engine.Delete(On("看牙醫", 28)));
         // 開著跨日
         c.Idle = () => 9999; while (now < new DateTime(2026, 12, 28, 7, 0, 0)) { now = now.AddMinutes(1.5); c.Tick(); } Ok(c.Ask == null, "整夜開著、沒人用時不問"); c.Idle = () => 0; Go(0.1); Go(0.1); Ok(c.Ask != null && !c.Ask.Brief, "人回來就問新的一天");
         c.Ask.Close(); Pump(); Ok(c.Ask == null && !c.Engine.PlannedToday, "沒填就關，等於稍後再問"); c.ShowAsk(); Pump(); Pick(c.BuildMenu(c.Ask), "今天不用再問"); Ok(c.Ask == null && c.Engine.PlannedToday, "今天不用再問");
+
+        ThunderbirdScenario(dir);
 
         // 極端內容
         c.ShowAsk(); Type(c.Ask.Entry, string.Concat(Enumerable.Repeat("很長的任務名稱", 20))); for (var i = 0; i < 30; i++) c.Engine.Add("任務" + i); c.Ask.OpenList(); Pump();

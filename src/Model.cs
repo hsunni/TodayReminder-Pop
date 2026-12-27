@@ -35,6 +35,8 @@ namespace TodayReminder
         [DataMember] public DateTime UpdatedAt;
         /// <summary>在手機或 Google 日曆新增的任務，對應的活動 ID；電腦上新增的直接用 Id。</summary>
         [DataMember] public string ExternalId;
+        /// <summary>從 Thunderbird 信件來的任務，信件的 Message-ID。只留在這台電腦。</summary>
+        [DataMember] public string MailId;
         /// <summary>上次和 Google 一致時的內容雜湊；null = 還沒上傳過。</summary>
         [DataMember] public string SyncedHash;
     }
@@ -50,6 +52,8 @@ namespace TodayReminder
         [DataMember] public int ReaskMinutes = 30;
         [DataMember] public bool Sound = true;
         [DataMember] public bool WidgetTopmost = true;
+        /// <summary>Thunderbird 標上星號的信自動變成任務。</summary>
+        [DataMember] public bool MailStar = true;
         [DataMember] public bool WidgetCollapsed;
         [DataMember] public double? WidgetRight;
         [DataMember] public double? WidgetTop;
@@ -58,7 +62,7 @@ namespace TodayReminder
         [OnDeserializing]
         void Defaults(StreamingContext c)
         {
-            UntimedMinutes = 60; SnoozeMinutes = 10; StartedFactor = 2; ReaskMinutes = 30; Sound = true; WidgetTopmost = true;
+            UntimedMinutes = 60; SnoozeMinutes = 10; StartedFactor = 2; ReaskMinutes = 30; Sound = true; WidgetTopmost = true; MailStar = true;
         }
     }
 
@@ -96,7 +100,8 @@ namespace TodayReminder
 
         static AppData Read(string file)
         {
-            using (var s = File.OpenRead(file))
+            // 允許別人同時換掉檔案，讀的時候才不會害另一個程序存檔失敗。
+            using (var s = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
                 var d = (AppData)Json().ReadObject(s);
                 if (d == null) throw new InvalidDataException("empty data file");
@@ -121,6 +126,13 @@ namespace TodayReminder
                 d.Tasks.Add(new TaskItem { Title = t.Title, Day = born, IntervalMinutes = t.IntervalMinutes, CreatedAt = t.CreatedAt, UpdatedAt = t.UpdatedAt, CarriedTo = t.Day });
             }
             d.Version = AppData.CurrentVersion;
+        }
+
+        /// <summary>只看不改：給另外啟動的程序用，檔案有問題就當作讀不到。</summary>
+        public void Peek()
+        {
+            if (!File.Exists(path)) return;
+            try { Data = Read(path); } catch (SerializationException e) { throw new InvalidDataException("data file", e); }
         }
 
         public void Load()

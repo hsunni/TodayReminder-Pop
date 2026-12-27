@@ -30,10 +30,11 @@ namespace TodayReminder
         }
 
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
+            if (Thunderbird.IsHost(args)) { Thunderbird.Host(); return; }
             bool first;
-            using (var mutex = new Mutex(true, @"Local\TodayReminder.Single", out first))
+            using (var mutex = new Mutex(true, Thunderbird.MutexName, out first))
             using (var wake = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\TodayReminder.Show"))
             {
                 // 已經在執行時再點一次，就叫出原本那個的新增視窗。
@@ -54,6 +55,7 @@ namespace TodayReminder
                         // 第一次執行就開啟開機自動啟動；之後尊重使用者的設定，只在程式搬家時更新路徑。
                         if (!c.Engine.Settings.FirstRunDone) { Autostart.Set(true); c.Engine.Settings.FirstRunDone = true; c.Store.Save(); }
                         else if (Autostart.Enabled) Autostart.Set(true);
+                        if (c.Thunderbird.Prepared) c.Thunderbird.Prepare();
                     }
                     catch (Exception ex) { c.Log(ex); }
                     c.Start();
