@@ -55,6 +55,8 @@ namespace TodayReminder
         /// <summary>Thunderbird 標上星號的信自動變成任務。</summary>
         [DataMember] public bool MailStar = true;
         [DataMember] public bool WidgetCollapsed;
+        /// <summary>使用者拖出來的小工具寬度；null = 預設。</summary>
+        [DataMember] public double? WidgetWidth;
         [DataMember] public double? WidgetRight;
         [DataMember] public double? WidgetTop;
         [DataMember] public bool FirstRunDone;

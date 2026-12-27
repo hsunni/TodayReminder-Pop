@@ -163,7 +163,7 @@ namespace TodayReminder
             foreach (var t in old)
             {
                 leftovers[t] = "延續";
-                var row = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+                var row = new DockPanel { Margin = new Thickness(0, 8, 0, 0), Background = System.Windows.Media.Brushes.Transparent };
                 var choices = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(choices, Dock.Right);
                 var buttons = new List<Button>();
                 foreach (var name in new[] { "延續", "已完成", "不做了" })
@@ -179,8 +179,8 @@ namespace TodayReminder
                     buttons.Add(b); choices.Children.Add(b);
                 }
                 row.Children.Add(choices);
-                var title = Theme.Label(t.Title + (t.Started ? "（進行中）" : "")); title.TextWrapping = TextWrapping.NoWrap; title.TextTrimming = TextTrimming.CharacterEllipsis; title.ToolTip = t.Title;
-                row.Children.Add(title); box.Children.Add(row); leftoverRows[t] = row;
+                var title = Theme.Label(t.Title + (t.Started ? "（進行中）" : ""));
+                row.Children.Add(new Marquee(title, row)); box.Children.Add(row); leftoverRows[t] = row;
             }
             body.Children.Add(leftoverBox = new Border { Background = Theme.Surface, CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 14, 0, 0), Child = box });
         }

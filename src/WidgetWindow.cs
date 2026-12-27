@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 
@@ -19,12 +20,16 @@ namespace TodayReminder
         readonly StackPanel body = new StackPanel();
         readonly Button fold;
         public readonly EntryBar Entry;
-        bool placing;
+        bool placing, resizing;
+        string shown;
+        // 視窗寬度含左右各 14 的陰影。最窄還放得下任務名稱開頭、「進行中」和間隔。
+        const double DefaultWidth = 308, MinimumWidth = 280, MaximumWidth = 900;
+        public readonly Thumb LeftGrip, RightGrip;
 
         public WidgetWindow(Controller c)
         {
             this.c = c;
-            Title = "今日提醒小工具"; Width = 308; SizeToContent = SizeToContent.Height; ShowActivated = false;
+            Title = "今日提醒小工具"; Width = Fit(c.Engine.Settings.WidgetWidth ?? DefaultWidth); SizeToContent = SizeToContent.Height; ShowActivated = false;
             var top = new DockPanel();
             var buttons = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(buttons, Dock.Right);
             Button more = null;
@@ -35,20 +40,58 @@ namespace TodayReminder
             head = Theme.Button("", "Icon", () => c.ShowList(), "打開清單"); head.Foreground = Theme.Text; head.FontWeight = FontWeights.SemiBold; head.FontSize = 15; head.Padding = new Thickness(1, 3, 6, 3);
             date.Margin = new Thickness(10, 4, 0, 0); top.Children.Add(date);
             var root = new StackPanel(); root.Children.Add(Theme.Band(top, new Thickness(14, 4, 6, 9)));
-            var second = new DockPanel { Margin = new Thickness(14, 8, 14, 10) }; second.Children.Add(head); second.Children.Add(next); root.Children.Add(second);
-            next.Margin = new Thickness(4, 0, 0, 0); next.HorizontalAlignment = HorizontalAlignment.Right; next.TextWrapping = TextWrapping.NoWrap; next.TextTrimming = TextTrimming.CharacterEllipsis;
+            var second = new DockPanel { Margin = new Thickness(14, 8, 14, 10) }; second.Children.Add(head); second.Children.Add(new Marquee(next, second)); root.Children.Add(second);
+            next.Margin = new Thickness(4, 0, 0, 0); next.HorizontalAlignment = HorizontalAlignment.Right;
             body.Children.Add(new ScrollViewer { Content = list, MaxHeight = 280, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 0, 0, 8), Focusable = false });
             Entry = new EntryBar(c, true); body.Children.Add(Entry);
             body.Margin = new Thickness(14, 0, 14, 14); root.Children.Add(body);
-            Theme.Card(this, root, 0);
+            var card = Theme.Card(this, root, 0);
+            var layers = new Grid(); Content = layers; layers.Children.Add(card);
+            LeftGrip = Grip(true); RightGrip = Grip(false); layers.Children.Add(LeftGrip); layers.Children.Add(RightGrip);
             SizeChanged += (s, e) => Place();
-            LocationChanged += (s, e) => { if (!placing && IsLoaded && Mouse.LeftButton == MouseButtonState.Pressed) Remember(); };
+            LocationChanged += (s, e) => { if (!placing && !resizing && IsLoaded && Mouse.LeftButton == MouseButtonState.Pressed) Remember(); };
             SourceInitialized += (s, e) => Native.HideFromAltTab(new WindowInteropHelper(this).Handle);
             Closing += (s, e) => { if (!c.Exiting) e.Cancel = true; };
             Refresh();
         }
 
         public void ToggleFold() { c.Engine.Settings.WidgetCollapsed = !c.Engine.Settings.WidgetCollapsed; c.Do(c.Store.Save); }
+
+        static double Fit(double width) => Math.Max(MinimumWidth, Math.Min(width, Math.Min(MaximumWidth, SystemParameters.WorkArea.Width)));
+
+        /// <summary>左右邊緣的把手：拖拉調整寬度，按兩下恢復預設。另一邊固定不動。</summary>
+        Thumb Grip(bool left)
+        {
+            var g = new Thumb { Style = (Style)Theme.Dict["Grip"], HorizontalAlignment = left ? HorizontalAlignment.Left : HorizontalAlignment.Right, ToolTip = "拖拉調整寬度，按兩下恢復" };
+            System.Windows.Automation.AutomationProperties.SetName(g, left ? "調整寬度（左）" : "調整寬度（右）");
+            // 視窗自己會跟著動，用控制項座標會抖，所以看滑鼠在螢幕上的位置。
+            double from = 0, width = 0;
+            g.DragStarted += (s, e) => { resizing = true; from = CursorX(); width = Width; };
+            g.DragDelta += (s, e) => { if (resizing) Resize(width + (left ? from - CursorX() : CursorX() - from), left); };
+            g.DragCompleted += (s, e) => { if (resizing) SaveWidth(Width); };
+            g.MouseDoubleClick += (s, e) => { resizing = false; Resize(DefaultWidth, left); SaveWidth(null); e.Handled = true; };
+            return g;
+        }
+
+        double CursorX()
+        {
+            Native.POINT p; Native.GetCursorPos(out p);
+            var target = PresentationSource.FromVisual(this)?.CompositionTarget;
+            return target == null ? p.X : target.TransformFromDevice.Transform(new Point(p.X, p.Y)).X;
+        }
+
+        public void Resize(double width, bool fromLeft)
+        {
+            var right = Left + Width; double screen = SystemParameters.VirtualScreenLeft;
+            // 碰到螢幕邊緣就停，不要推到另一邊。
+            width = Fit(Math.Min(width, fromLeft ? right - screen : screen + SystemParameters.VirtualScreenWidth - Left));
+            // Place() 靠右邊界定位，拖右邊時要先把新的右邊界記下來。
+            if (!fromLeft) right = Left + width;
+            c.Engine.Settings.WidgetRight = SystemParameters.WorkArea.Right - right;
+            Width = width;
+        }
+
+        void SaveWidth(double? width) { resizing = false; c.Engine.Settings.WidgetWidth = width; c.Do(c.Store.Save); }
 
         void Remember()
         {
@@ -81,9 +124,12 @@ namespace TodayReminder
             date.Text = AskWindow.DateText(Days.Of(c.Now));
             head.Content = "今天 todo" + (tasks.Count == 0 ? "" : " " + (tasks.Count - open.Count) + "/" + tasks.Count);
             next.Text = Next(tasks.Count, open);
-            next.ToolTip = next.Text;
             body.Visibility = e.Settings.WidgetCollapsed ? Visibility.Collapsed : Visibility.Visible;
             fold.Content = Theme.Glyph(e.Settings.WidgetCollapsed ? "＋" : "–");
+            // 定時更新時內容多半沒變，不重建，滾動中的文字才不會跳回開頭。
+            var sig = e.Settings.UntimedMinutes + "|" + e.Settings.StartedFactor + string.Concat(tasks.Select(t => "\n" + t.Id + t.Done + t.Started + t.Due + "|" + t.IntervalMinutes + "|" + t.Title));
+            if (sig == shown) return;
+            shown = sig;
             list.Children.Clear();
             foreach (var t in tasks) list.Children.Add(TaskRows.Row(c, t, 14, false));
         }

@@ -39,10 +39,8 @@ namespace TodayReminder
             var cb = Box(c, t);
             g.Children.Add(cb);
             var title = Theme.Label(t.Title, size, t.Done ? Theme.Muted : Theme.Text);
-            title.TextWrapping = TextWrapping.NoWrap; title.TextTrimming = TextTrimming.CharacterEllipsis; title.ToolTip = t.Title;
-            title.Margin = new Thickness(2, 0, 8, 0);
             if (t.Done) title.TextDecorations = TextDecorations.Strikethrough;
-            Grid.SetColumn(title, 1); g.Children.Add(title);
+            var full = new Marquee(title, g) { Margin = new Thickness(2, 0, 8, 0) }; Grid.SetColumn(full, 1); g.Children.Add(full);
             if (!t.Done)
             {
                 Button chip = null;
@@ -68,7 +66,7 @@ namespace TodayReminder
         /// <summary>過去某一天的紀錄。沒完成的可以移到今天，也可以補勾完成。</summary>
         public static FrameworkElement HistoryRow(Controller c, TaskItem t)
         {
-            var g = new DockPanel { Margin = new Thickness(0, 5, 0, 5), Tag = t };
+            var g = new DockPanel { Margin = new Thickness(0, 5, 0, 5), Background = Brushes.Transparent, Tag = t };
             var cb = Box(c, t); cb.IsEnabled = t.CarriedTo == null;
             if (t.CarriedTo != null) cb.Opacity = 0.4;
             g.Children.Add(cb);
@@ -84,9 +82,8 @@ namespace TodayReminder
             }
             DockPanel.SetDock(right, Dock.Right); g.Children.Add(right);
             var title = Theme.Label((t.Due == null ? "" : t.Due.Value.ToString("HH:mm") + "　") + t.Title, 15, t.Done || t.Dropped || t.CarriedTo != null ? Theme.Muted : Theme.Text);
-            title.TextWrapping = TextWrapping.NoWrap; title.TextTrimming = TextTrimming.CharacterEllipsis; title.ToolTip = t.Title; title.Margin = new Thickness(2, 0, 8, 0);
             if (t.Done) title.TextDecorations = TextDecorations.Strikethrough;
-            g.Children.Add(title);
+            g.Children.Add(new Marquee(title, g) { Margin = new Thickness(2, 0, 8, 0) });
             return g;
         }
 
