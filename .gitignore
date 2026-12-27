@@ -1,0 +1,8 @@
+bin/
+obj/
+dist/
+# Google 憑證和個人資料，不要上傳
+client_secret*.json
+google.dat
+data.json*
+error.log
