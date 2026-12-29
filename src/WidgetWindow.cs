@@ -17,7 +17,7 @@ namespace TodayReminder
         readonly Button head;
         readonly TextBlock next = Theme.Label("", 13, Theme.Muted);
         readonly NumText date = Theme.Num("", 18, Theme.OnBand);
-        readonly StackPanel body = new StackPanel();
+        readonly DockPanel body = new DockPanel();
         readonly Button fold;
         public readonly EntryBar Entry;
         bool placing, resizing;
@@ -25,6 +25,11 @@ namespace TodayReminder
         // 視窗寬度含左右各 14 的陰影。最窄還放得下任務名稱開頭、「進行中」和間隔。
         const double DefaultWidth = 308, MinimumWidth = 280, MaximumWidth = 900;
         public readonly Thumb LeftGrip, RightGrip;
+        // 有多少任務就多長，超過 30 個才捲動。
+        const int MaxRows = 30;
+        const double RowGap = 5, TightGap = 0.5, Shadow = 14, BelowClose = 36;
+        public readonly ScrollViewer Scroller;
+        readonly FrameworkElement band, second;
 
         public WidgetWindow(Controller c)
         {
@@ -39,11 +44,12 @@ namespace TodayReminder
             top.Children.Add(Clock);
             head = Theme.Button("", "Icon", () => c.ShowList(), "打開清單"); head.Foreground = Theme.Text; head.FontWeight = FontWeights.SemiBold; head.FontSize = 15; head.Padding = new Thickness(1, 3, 6, 3);
             date.Margin = new Thickness(10, 4, 0, 0); top.Children.Add(date);
-            var root = new StackPanel(); root.Children.Add(Theme.Band(top, new Thickness(14, 4, 6, 9)));
-            var second = new DockPanel { Margin = new Thickness(14, 8, 14, 10) }; second.Children.Add(head); second.Children.Add(new Marquee(next, second)); root.Children.Add(second);
+            // 用 DockPanel：螢幕不夠高時縮的是清單，輸入框一直看得到。
+            var root = new DockPanel(); band = Theme.Band(top, new Thickness(14, 4, 6, 9)); DockPanel.SetDock(band, Dock.Top); root.Children.Add(band);
+            var second = new DockPanel { Margin = new Thickness(14, 8, 14, 10) }; second.Children.Add(head); second.Children.Add(new FullText(next, second)); DockPanel.SetDock(second, Dock.Top); root.Children.Add(second); this.second = second;
             next.Margin = new Thickness(4, 0, 0, 0); next.HorizontalAlignment = HorizontalAlignment.Right;
-            body.Children.Add(new ScrollViewer { Content = list, MaxHeight = 280, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 0, 0, 8), Focusable = false });
-            Entry = new EntryBar(c, true); body.Children.Add(Entry);
+            Entry = new EntryBar(c, true); DockPanel.SetDock(Entry, Dock.Bottom); body.Children.Add(Entry);
+            Scroller = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 0, 0, 8), Focusable = false }; body.Children.Add(Scroller);
             body.Margin = new Thickness(14, 0, 14, 14); root.Children.Add(body);
             var card = Theme.Card(this, root, 0);
             var layers = new Grid(); Content = layers; layers.Children.Add(card);
@@ -101,17 +107,36 @@ namespace TodayReminder
             c.PositionDirty = true;
         }
 
+        /// <summary>清單高度跟著任務數量。螢幕放不下時先縮小列距，還是放不下才捲動。</summary>
+        void FitList()
+        {
+            var a = SystemParameters.WorkArea;
+            // 視窗下緣的陰影可以超出工作區。
+            MaxHeight = Math.Max(200, a.Height + Shadow - Math.Max(0, Math.Min(BelowClose, c.Engine.Settings.WidgetTop ?? BelowClose)));
+            var rows = list.Children.Cast<FrameworkElement>().Take(MaxRows).ToList();
+            if (rows.Count == 0) { Scroller.MaxHeight = double.PositiveInfinity; return; }
+            double bare = 0;
+            foreach (var r in rows) { r.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); bare += r.DesiredSize.Height - r.Margin.Top - r.Margin.Bottom; }
+            var room = MaxHeight - 2 * Shadow - band.DesiredSize.Height - second.DesiredSize.Height - Entry.DesiredSize.Height - Scroller.Margin.Bottom - body.Margin.Bottom - 2;
+            var gap = Math.Max(TightGap, Math.Min(RowGap, Math.Floor((room - bare) / rows.Count) / 2));
+            foreach (FrameworkElement r in list.Children) if (r.Margin.Top != gap) r.Margin = new Thickness(0, gap, 0, gap);
+            Scroller.MaxHeight = list.Children.Count > MaxRows ? bare + 2 * gap * rows.Count : double.PositiveInfinity;
+        }
+
         /// <summary>固定右上角位置；螢幕配置改變時拉回看得到的範圍。</summary>
         public void Place()
         {
             if (ActualWidth <= 0) return;
+            FitList();
             placing = true;
             var a = SystemParameters.WorkArea; var s = c.Engine.Settings;
             // 預設往下讓開 36px，最大化視窗的關閉鈕才不會被蓋住。
-            var left = a.Right - (s.WidgetRight ?? 0) - ActualWidth; var top = a.Top + (s.WidgetTop ?? 36);
+            var left = a.Right - (s.WidgetRight ?? 0) - ActualWidth; var top = a.Top + (s.WidgetTop ?? BelowClose);
             double vl = SystemParameters.VirtualScreenLeft, vt = SystemParameters.VirtualScreenTop;
             Left = Math.Max(vl, Math.Min(left, vl + SystemParameters.VirtualScreenWidth - ActualWidth));
-            Top = Math.Max(vt, Math.Min(top, vt + SystemParameters.VirtualScreenHeight - ActualHeight));
+            // 清單變長時往上讓，下面的輸入框才不會被工作列蓋住。
+            var middle = Left + ActualWidth / 2; var main = middle >= a.Left && middle <= a.Right && top >= a.Top && top < a.Bottom;
+            Top = Math.Max(vt, Math.Min(top, (main ? a.Bottom + Shadow : vt + SystemParameters.VirtualScreenHeight) - ActualHeight));
             placing = false;
         }
 
@@ -126,12 +151,13 @@ namespace TodayReminder
             next.Text = Next(tasks.Count, open);
             body.Visibility = e.Settings.WidgetCollapsed ? Visibility.Collapsed : Visibility.Visible;
             fold.Content = Theme.Glyph(e.Settings.WidgetCollapsed ? "＋" : "–");
-            // 定時更新時內容多半沒變，不重建，滾動中的文字才不會跳回開頭。
+            // 定時更新時內容多半沒變，不重建，正在看的提示框才不會消失。
             var sig = e.Settings.UntimedMinutes + "|" + e.Settings.StartedFactor + string.Concat(tasks.Select(t => "\n" + t.Id + t.Done + t.Started + t.Due + "|" + t.IntervalMinutes + "|" + t.Title));
             if (sig == shown) return;
             shown = sig;
             list.Children.Clear();
             foreach (var t in tasks) list.Children.Add(TaskRows.Row(c, t, 14, false));
+            FitList();
         }
 
         public void UpdateClock() => Clock.Text = c.Now.ToString("HH:mm");

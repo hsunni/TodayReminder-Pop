@@ -40,7 +40,7 @@ namespace TodayReminder
             g.Children.Add(cb);
             var title = Theme.Label(t.Title, size, t.Done ? Theme.Muted : Theme.Text);
             if (t.Done) title.TextDecorations = TextDecorations.Strikethrough;
-            var full = new Marquee(title, g) { Margin = new Thickness(2, 0, 8, 0) }; Grid.SetColumn(full, 1); g.Children.Add(full);
+            var full = new FullText(title, g) { Margin = new Thickness(2, 0, 8, 0) }; Grid.SetColumn(full, 1); g.Children.Add(full);
             if (!t.Done)
             {
                 Button chip = null;
@@ -83,7 +83,7 @@ namespace TodayReminder
             DockPanel.SetDock(right, Dock.Right); g.Children.Add(right);
             var title = Theme.Label((t.Due == null ? "" : t.Due.Value.ToString("HH:mm") + "　") + t.Title, 15, t.Done || t.Dropped || t.CarriedTo != null ? Theme.Muted : Theme.Text);
             if (t.Done) title.TextDecorations = TextDecorations.Strikethrough;
-            g.Children.Add(new Marquee(title, g) { Margin = new Thickness(2, 0, 8, 0) });
+            g.Children.Add(new FullText(title, g) { Margin = new Thickness(2, 0, 8, 0) });
             return g;
         }
 

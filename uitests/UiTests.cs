@@ -170,15 +170,27 @@ static partial class UiTests
 
         // 太長的名稱、調整寬度
         const string Long = "把下週專題報告的投影片改好寄給老師，記得附上參考資料和分工表"; var lt = c.Engine.Add("20:00 " + Long); c.Do(() => { });
-        Func<Window, Marquee> mq = win => { Pump(); return All<Marquee>(win).First(x => ((TextBlock)x.Child).Text == Long); };
-        Action<Marquee, bool> hover = (x, on) => { ((Grid)x.Parent).RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0) { RoutedEvent = on ? UIElement.MouseEnterEvent : UIElement.MouseLeaveEvent }); Pump(); };
-        var q = mq(c.Widget); Ok(!q.Scrolling && q.Offset == 0, "平常不滾動"); hover(q, true); Ok(q.Scrolling && q.Overflow > 50, "滑過太長的任務開始滾動"); Await(() => q.Offset < -30, "滾動中"); Shot(c.Widget, "26-scrolling");
-        Go(0.5); Ok(mq(c.Widget) == q && q.Scrolling, "定時更新不打斷滾動"); Await(() => q.Offset <= -q.Overflow + 0.5, "滾到底"); Ok(Math.Abs(((TextBlock)q.Child).ActualWidth - q.ActualWidth - q.Overflow) < 2, "看得到最後一個字"); Shot(c.Widget, "27-scrolled"); hover(q, false); Ok(!q.Scrolling && q.Offset == 0, "移開就恢復");
-        var shortOne = All<Marquee>(c.Widget).First(x => ((TextBlock)x.Child).Text == "開會"); hover(shortOne, true); Ok(!shortOne.Scrolling, "放得下的不滾動");
-        var edge = c.Widget.Left + c.Widget.ActualWidth; c.Widget.Resize(700, true); Pump(); Ok(c.Widget.ActualWidth == 700 && Math.Abs(c.Widget.Left + 700 - edge) < 1, "拖左邊變寬，右邊不動"); q = mq(c.Widget); hover(q, true); Ok(!q.Scrolling, "變寬後放得下就不滾動"); hover(q, false); Shot(c.Widget, "28-wide");
+        Func<Window, FullText> mq = win => { Pump(); return All<FullText>(win).First(x => ((TextBlock)x.Child).Text.StartsWith(Long)); };
+        var q = mq(c.Widget); Ok(q.Prepare() && ((FrameworkElement)q.Parent).ToolTip == q.Tip && ((TextBlock)q.Tip.Content).Text == Long, "太長的任務有全名提示"); Shot(c.Widget, "26-long"); q.Tip.IsOpen = true; Pump(); Ok(q.Tip.ActualHeight > 30 && q.Tip.ActualWidth <= 380, "提示框會換行"); ShotMenu(q.Tip, "27-tip"); q.Tip.IsOpen = false; Pump();
+        Go(0.5); Ok(mq(c.Widget) == q, "定時更新不重建"); Ok(!All<FullText>(c.Widget).First(x => ((TextBlock)x.Child).Text == "開會").Prepare(), "放得下的不顯示提示");
+        var edge = c.Widget.Left + c.Widget.ActualWidth; c.Widget.Resize(700, true); Pump(); Ok(c.Widget.ActualWidth == 700 && Math.Abs(c.Widget.Left + 700 - edge) < 1, "拖左邊變寬，右邊不動"); q = mq(c.Widget); Ok(!q.Prepare(), "變寬後放得下就不顯示提示"); Shot(c.Widget, "28-wide");
         c.Widget.Resize(10, true); Pump(); Ok(c.Widget.ActualWidth == 280 && Math.Abs(c.Widget.Left + 280 - edge) < 1, "最窄的限制"); c.Engine.SetStarted(lt, true); c.Do(() => { }); Shot(c.Widget, "29-narrow"); var lft = c.Widget.Left; c.Widget.Resize(330, false); Pump(); Ok(Math.Abs(c.Widget.Left - lft) < 1 && c.Widget.ActualWidth == 280, "已經靠在螢幕右邊，往右拖不會動"); c.Engine.Settings.WidgetRight = 200; c.Widget.Place(); lft = c.Widget.Left; c.Widget.Resize(330, false); Pump(); Ok(Math.Abs(c.Widget.Left - lft) < 1 && c.Widget.ActualWidth == 330, "拖右邊，左邊不動"); c.Widget.Resize(9999, true); Pump(); Ok(c.Widget.ActualWidth <= 900 && c.Widget.Left >= 0, "最寬的限制");
         c.Engine.Settings.WidgetWidth = null; c.Engine.Settings.WidgetRight = null; c.Widget.Resize(308, true); Pump(); c.Engine.Settings.WidgetRight = null; c.Widget.Place();
-        c.ShowList(); q = mq(c.Ask); Ok(!q.Scrolling, "主清單"); c.Engine.Rename(lt, Long + Long); c.Do(() => { }); Pump(); q = All<Marquee>(c.Ask).First(x => ((TextBlock)x.Child).Text == Long + Long); hover(q, true); Ok(q.Scrolling, "主清單也會滾動"); hover(q, false); Click(c.Ask, "關閉"); c.Do(() => c.Engine.Delete(lt));
+        // 有多少任務就多長
+        {
+            var w = c.Widget; var sv = w.Scroller; var wa = SystemParameters.WorkArea; var many = new System.Collections.Generic.List<TaskItem>();
+            Action<int> fill = n => { while (c.Engine.TodayTasks().Count < n) many.Add(c.Engine.Add("任務 " + (many.Count + 1))); while (c.Engine.TodayTasks().Count > n) { c.Engine.Delete(many.Last()); many.RemoveAt(many.Count - 1); } c.Do(() => { }); Pump(); };
+            Func<double> gap = () => ((FrameworkElement)((StackPanel)sv.Content).Children[0]).Margin.Top;
+            var n0 = c.Engine.TodayTasks().Count; var h0 = w.ActualHeight; Ok(sv.ScrollableHeight < 1, "任務少時不捲動");
+            fill(n0 + 3); var h3 = w.ActualHeight; Ok(h3 > h0 + 90 && sv.ScrollableHeight < 1 && gap() == 5, "多三個就變長"); Shot(w, "30-longer");
+            fill(30); Console.WriteLine("ok 資訊：工作區 " + wa.Height + "，30 個時高 " + w.ActualHeight + "，列距 " + gap() + "，還要捲 " + sv.ScrollableHeight); Ok(w.Top + w.ActualHeight - 14 <= wa.Bottom + 1 && w.Top >= wa.Top, "30 個不超出螢幕"); Ok(gap() < 5 || sv.ScrollableHeight < 1, "放不下就排緊一點"); Shot(w, "31-thirty");
+            fill(34); var h30 = w.ActualHeight; var s30 = sv.ScrollableHeight; fill(38); Ok(sv.ScrollableHeight > s30 + 60 && Math.Abs(w.ActualHeight - h30) < 2, "超過 30 個才捲動，不再變長"); Shot(w, "32-more");
+            Ok(w.Entry.TranslatePoint(new Point(0, w.Entry.ActualHeight), w).Y < w.ActualHeight - 14, "輸入框沒被擠掉");
+            c.Engine.Settings.WidgetTop = wa.Height - 200; w.Place(); Pump(); Ok(w.Top + w.ActualHeight - 14 <= wa.Bottom + 1, "放在下面時往上長");
+            Click(w, "收合或展開"); Ok(w.ActualHeight < 130 && Math.Abs(w.Top - (wa.Top + wa.Height - 200)) < 2, "收合後回到原來的位置"); Click(w, "收合或展開"); c.Engine.Settings.WidgetTop = null; w.Place();
+            fill(n0); Ok(Math.Abs(w.ActualHeight - h0) < 2 && gap() == 5, "刪掉後縮回來");
+        }
+        c.ShowList();  c.Engine.Rename(lt, Long + Long); c.Do(() => { }); Pump(); q = mq(c.Ask); Ok(q.Prepare() && ((TextBlock)q.Tip.Content).Text == Long + Long, "主清單也有全名提示"); Click(c.Ask, "關閉"); c.Do(() => c.Engine.Delete(lt));
 
         // 設定
         c.ShowSettings(); Pump(); Click(c.SettingsUi, "關閉"); Ok(c.SettingsUi == null, "設定 ✕"); c.ShowSettings(); Pump(); Shot(c.SettingsUi, "13-settings"); c.SettingsUi.Untimed.Text = "abc"; c.SettingsUi.Save(); Pump(); Ok(c.SettingsUi != null && c.SettingsUi.Error.IsVisible, "設定檢查數字");
@@ -200,7 +212,7 @@ static partial class UiTests
         Click(c.Ask, "移到今天「洗床單」"); Ok(On("洗床單", 27) != null && Has(c.Ask, "延續到 12/27"), "從昨天移到今天"); Click(c.Ask, "前一天"); Ok(Has(c.Ask, "12/26"), "到最早一天就停"); Click(c.Ask, "回今天"); Ok(Has(c.Ask, "12/27") && Has(c.Ask, "洗床單"), "回今天");
         Click(c.Ask, "後一天"); Ok(Find(c.Ask, "‹ 明天 todo") != null, "右箭頭看明天"); Type(c.Ask.Entry, "9點 看牙醫"); Ok(On("看牙醫", 28)?.Due == new DateTime(2026, 12, 28, 9, 0, 0) && Has(c.Ask, "看牙醫"), "加到明天"); Shot(c.Ask, "18-tomorrow"); Click(c.Ask, "‹ 明天 todo"); Ok(!c.Ask.ListOpen && Has(c.Ask, "12/27"), "點標題回到今天"); Click(c.Ask, "關閉"); Ok(c.Ask == null, "關閉");
         // 選單外觀
-        c.ShowAsk(); Pump(); var mm = c.BuildMenu(c.Ask); TaskRows.Open(mm, Find(c.Ask, "選單")); Pump(); Ok(mm.Items.OfType<MenuItem>().Any(i => (string)i.Header == "目前版本：v1.6.0"), "選單顯示版本"); Ok(mm.IsOpen && mm.ActualWidth > 100, "選單打開"); ShotMenu(mm, "19-menu"); mm.IsOpen = false;
+        c.ShowAsk(); Pump(); var mm = c.BuildMenu(c.Ask); TaskRows.Open(mm, Find(c.Ask, "選單")); Pump(); Ok(mm.Items.OfType<MenuItem>().Any(i => (string)i.Header == "目前版本：v1.7.0"), "選單顯示版本"); Ok(mm.IsOpen && mm.ActualWidth > 100, "選單打開"); ShotMenu(mm, "19-menu"); mm.IsOpen = false;
         mm = TaskRows.Menu(c, On("洗床單", 27)); TaskRows.Open(mm, Find(c.Ask, "選單")); Pump(); ShotMenu(mm, "20-taskmenu"); mm.IsOpen = false; mm = c.Ask.Entry.WhenMenu(); c.Ask.Entry.PickInterval(30); mm = c.Ask.Entry.WhenMenu(); TaskRows.Open(mm, c.Ask.Entry.When); Pump(); ShotMenu(mm, "21-when"); mm.IsOpen = false; Pick(c.Ask.Entry.WhenMenu(), "清除選擇"); Click(c.Ask, "關閉");
 
         c.Do(() => c.Engine.Delete(On("看牙醫", 28)));

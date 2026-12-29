@@ -180,7 +180,7 @@ namespace TodayReminder
                 }
                 row.Children.Add(choices);
                 var title = Theme.Label(t.Title + (t.Started ? "（進行中）" : ""));
-                row.Children.Add(new Marquee(title, row)); box.Children.Add(row); leftoverRows[t] = row;
+                row.Children.Add(new FullText(title, row)); box.Children.Add(row); leftoverRows[t] = row;
             }
             body.Children.Add(leftoverBox = new Border { Background = Theme.Surface, CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 14, 0, 0), Child = box });
         }

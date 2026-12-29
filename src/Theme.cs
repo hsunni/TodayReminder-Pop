@@ -130,6 +130,15 @@ namespace TodayReminder
     </Setter.Value></Setter>
   </Style>
 
+  <Style x:Key='FullText' TargetType='ToolTip'>
+    <Setter Property='OverridesDefaultStyle' Value='True'/><Setter Property='HasDropShadow' Value='False'/>
+    <Setter Property='FontSize' Value='14'/><Setter Property='Foreground' Value='#1B2738'/><Setter Property='MaxWidth' Value='380'/>
+    <Setter Property='Template'><Setter.Value>
+      <ControlTemplate TargetType='ToolTip'>
+        <Border Background='White' BorderBrush='#7C889C' BorderThickness='1' Padding='10,6'><ContentPresenter/></Border>
+      </ControlTemplate>
+    </Setter.Value></Setter>
+  </Style>
   <Style TargetType='ContextMenu'>
     <Setter Property='OverridesDefaultStyle' Value='True'/>
     <Setter Property='FontSize' Value='14'/>
