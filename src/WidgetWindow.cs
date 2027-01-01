@@ -12,6 +12,8 @@ namespace TodayReminder
     public class WidgetWindow : Window
     {
         readonly Controller c;
+        readonly NumText count = Theme.Num("", 18, Theme.OnBand);
+        readonly Button countButton;
         readonly StackPanel list = new StackPanel();
         public readonly NumText Clock = Theme.Num("", 26, Theme.OnBand);
         readonly Button head;
@@ -20,6 +22,7 @@ namespace TodayReminder
         readonly DockPanel body = new DockPanel();
         readonly Button fold;
         public readonly EntryBar Entry;
+        static readonly Thickness BandPadding = new Thickness(14, 4, 6, 9);
         bool placing, resizing;
         string shown;
         // 視窗寬度含左右各 14 的陰影。最窄還放得下任務名稱開頭、「進行中」和間隔。
@@ -29,7 +32,8 @@ namespace TodayReminder
         const int MaxRows = 30;
         const double RowGap = 5, TightGap = 0.5, Shadow = 14, BelowClose = 36;
         public readonly ScrollViewer Scroller;
-        readonly FrameworkElement band, second;
+        readonly FrameworkElement second;
+        readonly Grid band;
 
         public WidgetWindow(Controller c)
         {
@@ -44,8 +48,10 @@ namespace TodayReminder
             top.Children.Add(Clock);
             head = Theme.Button("", "Icon", () => c.ShowList(), "打開清單"); head.Foreground = Theme.Text; head.FontWeight = FontWeights.SemiBold; head.FontSize = 15; head.Padding = new Thickness(1, 3, 6, 3);
             date.Margin = new Thickness(10, 4, 0, 0); top.Children.Add(date);
+            // 收合時「今天 todo」那一列不見了，進度移到日期後面，一樣可以點開清單。
+            countButton = Theme.Button("", "Band", () => c.ShowList(), "打開清單"); countButton.Content = count; countButton.Padding = new Thickness(5, 0, 5, 0); countButton.Margin = new Thickness(6, 4, 0, 0); countButton.HorizontalAlignment = HorizontalAlignment.Left; top.Children.Add(countButton);
             // 用 DockPanel：螢幕不夠高時縮的是清單，輸入框一直看得到。
-            var root = new DockPanel(); band = Theme.Band(top, new Thickness(14, 4, 6, 9)); DockPanel.SetDock(band, Dock.Top); root.Children.Add(band);
+            var root = new DockPanel(); band = Theme.Band(top, BandPadding); DockPanel.SetDock(band, Dock.Top); root.Children.Add(band);
             var second = new DockPanel { Margin = new Thickness(14, 8, 14, 10) }; second.Children.Add(head); second.Children.Add(new FullText(next, second)); DockPanel.SetDock(second, Dock.Top); root.Children.Add(second); this.second = second;
             next.Margin = new Thickness(4, 0, 0, 0); next.HorizontalAlignment = HorizontalAlignment.Right;
             Entry = new EntryBar(c, true); DockPanel.SetDock(Entry, Dock.Bottom); body.Children.Add(Entry);
@@ -147,9 +153,15 @@ namespace TodayReminder
             UpdateClock();
             Theme.SetDay(Theme.Dict, Days.Of(c.Now));
             date.Text = AskWindow.DateText(Days.Of(c.Now));
-            head.Content = "今天 todo" + (tasks.Count == 0 ? "" : " " + (tasks.Count - open.Count) + "/" + tasks.Count);
+            count.Text = tasks.Count == 0 ? "" : tasks.Count - open.Count + "/" + tasks.Count;
+            head.Content = ("今天 todo " + count.Text).TrimEnd();
             next.Text = Next(tasks.Count, open);
-            body.Visibility = e.Settings.WidgetCollapsed ? Visibility.Collapsed : Visibility.Visible;
+            body.Visibility = second.Visibility = e.Settings.WidgetCollapsed ? Visibility.Collapsed : Visibility.Visible;
+            // 只剩色帶時，下緣也要圓角，撕線孔就不用了。
+            var folded = e.Settings.WidgetCollapsed; var strip = (Border)band.Children[0];
+            strip.CornerRadius = folded ? new CornerRadius(12) : new CornerRadius(12, 12, 0, 0); strip.Padding = folded ? new Thickness(14, 5, 6, 6) : BandPadding;
+            band.Children[1].Visibility = folded ? Visibility.Collapsed : Visibility.Visible;
+            countButton.Visibility = e.Settings.WidgetCollapsed && tasks.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             fold.Content = Theme.Glyph(e.Settings.WidgetCollapsed ? "＋" : "–");
             // 定時更新時內容多半沒變，不重建，正在看的提示框才不會消失。
             var sig = e.Settings.UntimedMinutes + "|" + e.Settings.StartedFactor + string.Concat(tasks.Select(t => "\n" + t.Id + t.Done + t.Started + t.Due + "|" + t.IntervalMinutes + "|" + t.Title));

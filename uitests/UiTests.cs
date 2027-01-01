@@ -160,7 +160,7 @@ static partial class UiTests
         // 小工具
         Type(c.Widget.Entry, "18:00 吃飯"); Ok(T("吃飯").Due?.Hour == 18 && Has(c.Widget, "吃飯"), "小工具新增"); Pick(c.Widget.Entry.WhenMenu(), "每 2 小時提醒"); Type(c.Widget.Entry, "看信"); Ok(T("看信").IntervalMinutes == 120, "小工具小方框");
         Click(c.Widget, "完成 吃飯"); Ok(T("吃飯").Done, "小工具勾選"); Click(c.Widget, "完成 吃飯"); Ok(!T("吃飯").Done && T("吃飯").NextRemind == T("吃飯").Due, "取消勾選，恢復提醒"); Shot(c.Widget, "11-widget");
-        var h = c.Widget.ActualHeight; Click(c.Widget, "收合或展開"); Ok(c.Widget.ActualHeight < h - 60, "收合"); Shot(c.Widget, "12-folded"); Click(c.Widget, "收合或展開"); Ok(Math.Abs(c.Widget.ActualHeight - h) < 2, "展開");
+        var h = c.Widget.ActualHeight; Click(c.Widget, "收合或展開"); Ok(c.Widget.ActualHeight < 80 && !Has(c.Widget, "今天 todo") && Find(c.Widget, "打開清單") != null && Has(c.Widget, c.Engine.TodayTasks().Count(x => x.Done) + "/" + c.Engine.TodayTasks().Count), "收合只剩色帶和進度"); Shot(c.Widget, "12-folded"); Click(c.Widget, "打開清單"); Ok(c.Ask != null && c.Ask.ListOpen, "收合時按進度打開清單"); Click(c.Ask, "關閉"); Click(c.Widget, "收合或展開"); Ok(Math.Abs(c.Widget.ActualHeight - h) < 2, "展開");
         Click(c.Widget, "打開清單"); Ok(c.Ask != null && c.Ask.ListOpen, "小工具標題打開清單"); Ok(c.Reminder == null, "清單開著"); 
         T("看信").NextRemind = now; Go(0.2); Ok(c.Reminder == null, "正在操作時不打斷"); Go(1.2); Ok(c.Reminder != null, "停手一分鐘後照常提醒"); Click(c.Reminder, "知道了 看信"); Click(c.Ask, "關閉");
 
@@ -212,7 +212,7 @@ static partial class UiTests
         Click(c.Ask, "移到今天「洗床單」"); Ok(On("洗床單", 27) != null && Has(c.Ask, "延續到 12/27"), "從昨天移到今天"); Click(c.Ask, "前一天"); Ok(Has(c.Ask, "12/26"), "到最早一天就停"); Click(c.Ask, "回今天"); Ok(Has(c.Ask, "12/27") && Has(c.Ask, "洗床單"), "回今天");
         Click(c.Ask, "後一天"); Ok(Find(c.Ask, "‹ 明天 todo") != null, "右箭頭看明天"); Type(c.Ask.Entry, "9點 看牙醫"); Ok(On("看牙醫", 28)?.Due == new DateTime(2026, 12, 28, 9, 0, 0) && Has(c.Ask, "看牙醫"), "加到明天"); Shot(c.Ask, "18-tomorrow"); Click(c.Ask, "‹ 明天 todo"); Ok(!c.Ask.ListOpen && Has(c.Ask, "12/27"), "點標題回到今天"); Click(c.Ask, "關閉"); Ok(c.Ask == null, "關閉");
         // 選單外觀
-        c.ShowAsk(); Pump(); var mm = c.BuildMenu(c.Ask); TaskRows.Open(mm, Find(c.Ask, "選單")); Pump(); Ok(mm.Items.OfType<MenuItem>().Any(i => (string)i.Header == "目前版本：v1.7.0"), "選單顯示版本"); Ok(mm.IsOpen && mm.ActualWidth > 100, "選單打開"); ShotMenu(mm, "19-menu"); mm.IsOpen = false;
+        c.ShowAsk(); Pump(); var mm = c.BuildMenu(c.Ask); TaskRows.Open(mm, Find(c.Ask, "選單")); Pump(); Ok(mm.Items.OfType<MenuItem>().Any(i => (string)i.Header == "目前版本：v1.8.0"), "選單顯示版本"); Ok(mm.IsOpen && mm.ActualWidth > 100, "選單打開"); ShotMenu(mm, "19-menu"); mm.IsOpen = false;
         mm = TaskRows.Menu(c, On("洗床單", 27)); TaskRows.Open(mm, Find(c.Ask, "選單")); Pump(); ShotMenu(mm, "20-taskmenu"); mm.IsOpen = false; mm = c.Ask.Entry.WhenMenu(); c.Ask.Entry.PickInterval(30); mm = c.Ask.Entry.WhenMenu(); TaskRows.Open(mm, c.Ask.Entry.When); Pump(); ShotMenu(mm, "21-when"); mm.IsOpen = false; Pick(c.Ask.Entry.WhenMenu(), "清除選擇"); Click(c.Ask, "關閉");
 
         c.Do(() => c.Engine.Delete(On("看牙醫", 28)));

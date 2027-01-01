@@ -90,10 +90,10 @@ namespace TodayReminder
     <Style.Triggers><Trigger Property='IsKeyboardFocused' Value='True'><Setter Property='BorderBrush' Value='White'/></Trigger></Style.Triggers>
   </Style>
   <Style x:Key='Grip' TargetType='Thumb'>
-    <Setter Property='Width' Value='9'/><Setter Property='Margin' Value='11,24'/><Setter Property='Cursor' Value='SizeWE'/><Setter Property='Focusable' Value='False'/>
+    <Setter Property='Width' Value='9'/><Setter Property='Margin' Value='11,20'/><Setter Property='Cursor' Value='SizeWE'/><Setter Property='Focusable' Value='False'/>
     <Setter Property='Template'><Setter.Value>
       <ControlTemplate TargetType='Thumb'>
-        <Border Background='Transparent'><Border x:Name='bar' Width='4' Height='36' CornerRadius='2' Background='{DynamicResource Accent}' Opacity='0'/></Border>
+        <Border Background='Transparent'><Border x:Name='bar' Width='4' MaxHeight='36' CornerRadius='2' Background='{DynamicResource Accent}' Opacity='0'/></Border>
         <ControlTemplate.Triggers>
           <DataTrigger Binding='{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Window}}' Value='True'><Setter TargetName='bar' Property='Opacity' Value='0.35'/></DataTrigger>
           <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='bar' Property='Opacity' Value='1'/></Trigger>
